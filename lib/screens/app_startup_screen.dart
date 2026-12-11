@@ -80,7 +80,8 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
     }
 
     try {
-      final canInstall = await _installer.invokeMethod<bool>('canInstallApk') ?? false;
+      final canInstall =
+          await _installer.invokeMethod<bool>('canInstallApk') ?? false;
       if (!canInstall) {
         await _installer.invokeMethod('openInstallPermissionSettings');
         _showMessage(
@@ -96,20 +97,27 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
       final request = http.Request('GET', url);
       final client = http.Client();
       try {
-        final response = await client.send(request).timeout(
-          const Duration(minutes: 3),
-        );
+        final response = await client
+            .send(request)
+            .timeout(const Duration(minutes: 3));
         if (response.statusCode != 200) {
           throw Exception('Servidor retornou HTTP ${response.statusCode}.');
         }
 
         final directory = await getTemporaryDirectory();
+
         final apkDirectory = Directory('${directory.path}/apk_updates');
+
         await apkDirectory.create(recursive: true);
+
         final apkFile = File('${apkDirectory.path}/boleto-digital-update.apk');
+
         final sink = apkFile.openWrite();
+
         var received = 0;
+
         final total = response.contentLength;
+
         try {
           await for (final chunk in response.stream) {
             sink.add(chunk);
@@ -142,9 +150,9 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -196,6 +204,16 @@ class _AppStartupScreenState extends State<AppStartupScreen> {
                   TextButton(
                     onPressed: _checking ? null : _checkVersion,
                     child: const Text('Já atualizei / Verificar novamente'),
+                  ),
+                  SizedBox(height: 16),
+                  // Fallback para caso dê erro ao abrir o link de atualização, oermitindo o usuário usar o aplicativo mesmo assim, caso ele já tenha atualizado manualmente.
+                  TextButton(
+                    onPressed: () =>
+                        Navigator.pushReplacementNamed(context, '/login'),
+                    child: const Text(
+                      'Continuar sem Atualizar!',
+                      style: TextStyle(color: Colors.red)
+                    ),
                   ),
                 ],
               ),

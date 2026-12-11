@@ -13,6 +13,7 @@ Future<void> imprimirBoleto(
     String? lojaOrigemNome,
     int? lojaDestino,
     String? lojaDestinoNome,
+    String? observacoes,
     List<DigitalTransferItems>? itens
   }
 ) async {
@@ -58,6 +59,22 @@ Future<void> imprimirBoleto(
       styles: PosStyles(
         align: PosAlign.center,
         bold: true,
+        width: PosTextSize.size2,
+      ),
+    ),
+  ]);
+
+  // Separador
+  bytes += generator.hr(linesAfter: 1);
+
+  // ID do Boleto
+  bytes += generator.row([
+    PosColumn(
+      text: 'Obs.: $observacoes',
+      width: 12,
+      styles: PosStyles(
+        align: PosAlign.center,
+        bold: false,
         width: PosTextSize.size2,
       ),
     ),

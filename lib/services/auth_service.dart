@@ -37,6 +37,38 @@ class AuthService {
     }
   }
 
+  Future<bool> refreshToken() async {
+    final refreshToken = await ClientStorage().getRefreshToken();
+    if (refreshToken == null) {
+      return false;
+    }
+
+    final url = Uri.parse('$baseUrl/auth/refresh');
+    try {
+      final response = await http.get(
+        url,
+        // body: jsonEncode({'refresh_token': refreshToken}),
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $refreshToken'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final newAccessToken = data['access_token'];
+        final newRefreshToken = data['refresh_token'];
+
+        if (newAccessToken != null && newRefreshToken != null) {
+          await ClientStorage().setTokens(newAccessToken, newRefreshToken);
+          return true;
+        }
+      }
+
+      return false;
+    } catch (e) {
+      print("Error refreshing token: $e");
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     await ClientStorage().clearTokens();
   }

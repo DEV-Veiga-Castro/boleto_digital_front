@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:boleto_digital/services/routes/dt_service.dart';
 import 'package:flutter/material.dart';
 
@@ -48,6 +50,7 @@ class DigitalTransfer {
   // List<Map<String, dynamic>> items;
   List<DigitalTransferItems> items;
   String? createdAt;
+  File? file;
 
   DigitalTransfer({
     this.uuid,
@@ -62,6 +65,7 @@ class DigitalTransfer {
     this.status,
     required this.items,
     this.createdAt,
+    this.file,
   });
 
   factory DigitalTransfer.fromJson(Map<String, dynamic> json) =>

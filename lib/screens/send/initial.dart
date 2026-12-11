@@ -1,11 +1,16 @@
+import 'dart:io';
+import 'dart:math';
+
 import 'package:boleto_digital/models/branch_model.dart';
 import 'package:boleto_digital/models/dt_model.dart';
 import 'package:boleto_digital/models/user_model.dart';
 import 'package:boleto_digital/screens/home_screen.dart';
+import 'package:boleto_digital/services/auth_service.dart';
 import 'package:boleto_digital/services/client_storage.dart';
 import 'package:boleto_digital/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:file_picker/file_picker.dart';
 
 class InitialSendScreen extends StatefulWidget {
   const InitialSendScreen({super.key});
@@ -32,6 +37,10 @@ class _InitialSendScreen extends State<InitialSendScreen> {
   String selectedUsuario = '';
 
   TextEditingController observacoesText = TextEditingController();
+
+  File? file;
+  bool selectedFile = false;
+  num? fileSize;
 
   // Essa função executa tudo que estiver dentro dela antes mesmo da tela carregar
   @override
@@ -81,11 +90,59 @@ class _InitialSendScreen extends State<InitialSendScreen> {
     });
   }
 
+  Future<void> loadFile() async {
+    try {
+      PlatformFile? result = await FilePicker.pickFile(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'diff', 'jif'],
+        compressionQuality: 2,
+      );
+
+      if (result == null) return;
+
+      if (result.path == null) {
+        throw Exception("Não foi possível acessar o camiho do arquivo.");
+      }
+
+      final selected = File(result.path!);
+
+      fileSize = await selected.length();
+
+      setState(() {
+        file = selected;
+        selectedFile = true;
+        fileSize = fileSize! * pow(10, -6);
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Erro ao selecionar arquivo: $e'),
+          backgroundColor: AppColors.vermelhoOui,
+        ),
+      );
+    }
+  }
+
   Future<void> saveTransferCache() async {
     try {
       User? userProfile = _storage.user;
       String? accessToken = await _storage.getAccessToken();
       final actualBranch = context.read<UserProvider>().user?.actualBranch;
+
+      // Verifica se o token do usuário está válido, caso esteja, tenta o refresh do token, caso não esteja, redireciona para a tela de login.
+      final isTokenValid = await _storage.isAccessTokenValid();
+
+      if (!isTokenValid) {
+        final isRefreshSuccessful = await AuthService().refreshToken();
+
+        if (!isRefreshSuccessful) {
+          // Redireciona para a tela de login
+          Navigator.pushReplacementNamed(context, '/login');
+          return;
+        }
+      }
 
       if (userProfile != null) {
         _user = _storage.user;
@@ -104,6 +161,10 @@ class _InitialSendScreen extends State<InitialSendScreen> {
         return;
       }
 
+      // if (selectedMovimentacao == "VENDA" && observacoesText.text.isEmpty) {
+
+      // }
+
       if (selectedMovimentacao == "BAIXA" && observacoesText.text.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -117,15 +178,41 @@ class _InitialSendScreen extends State<InitialSendScreen> {
         return;
       }
 
-      DigitalTransfer? transfer = DigitalTransfer(
-        lojaOrigem: actualBranch,
-        lojaDestino: selectedLojaDestino,
-        tipoTransferencia: selectedMovimentacao,
-        status: 'em_andamento',
-        sendedBy: _user?.id,
-        comments: observacoesText.text,
-        items: [],
-      );
+      if (observacoesText.text == "FURTO / ROUBO" && file?.path == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text("Por favor, anexe o arquivo do B.O!", style: TextStyle(color: Colors.black),),
+            backgroundColor: Colors.amber[200],
+          ),
+        );
+
+        return;
+      }
+
+      DigitalTransfer? transfer;
+
+      if (observacoesText.text == "FURTO / ROUBO" && file?.path != null) {
+        transfer = DigitalTransfer(
+          lojaOrigem: actualBranch,
+          lojaDestino: selectedLojaDestino,
+          tipoTransferencia: selectedMovimentacao,
+          status: 'em_andamento',
+          sendedBy: _user?.id,
+          comments: observacoesText.text,
+          items: [],
+          file: file,
+        );
+      } else {
+        transfer = DigitalTransfer(
+          lojaOrigem: actualBranch,
+          lojaDestino: selectedLojaDestino,
+          tipoTransferencia: selectedMovimentacao,
+          status: 'em_andamento',
+          sendedBy: _user?.id,
+          comments: observacoesText.text,
+          items: [],
+        );
+      }
 
       final provider = context.read<TransferProvider>();
       final user = context.read<UserProvider>().user;
@@ -755,9 +842,6 @@ class _InitialSendScreen extends State<InitialSendScreen> {
                                 .map((filial) {
                                   return MenuItemButton(
                                     onPressed: () {
-                                      print(
-                                        "Filial ATUAL: ${userProvider!.actualBranch}",
-                                      );
                                       setState(() {
                                         selectedLojaDestino = filial.pdv;
                                         iconLoja = Icons.store;
@@ -833,6 +917,118 @@ class _InitialSendScreen extends State<InitialSendScreen> {
                       ),
                     ),
                     seletorMotivoBaixa(),
+                    if (observacoesText.text == "FURTO / ROUBO")
+                      Container(
+                        padding: EdgeInsets.all(20),
+                        width: MediaQuery.of(context).size.width * 0.9,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.secondary,
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.grey.withAlpha(150),
+                              blurRadius: 4,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          spacing: 12,
+                          children: [
+                            ElevatedButton(
+                              onPressed: loadFile,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Theme.of(
+                                  context,
+                                ).colorScheme.onPrimary,
+                              ),
+                              child: Column(
+                                spacing: 12,
+                                children: [
+                                  Icon(
+                                    Icons.file_present_rounded,
+                                    color: AppColors.verdeBoti,
+                                    size: 38,
+                                  ),
+                                  Text(
+                                    "Selecione o arquivo do B.O!",
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      wordSpacing: 2,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: 5),
+                            Divider(thickness: 1, color: Colors.grey),
+                            SizedBox(height: 5),
+                            Container(
+                              padding: EdgeInsets.all(20),
+                              width: MediaQuery.of(context).size.width * 0.8,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).colorScheme.secondary,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.grey.withAlpha(150),
+                                    blurRadius: 4,
+                                    offset: Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        width: viewWidth * 0.5,
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Text(
+                                            selectedFile
+                                                ? file!.uri.pathSegments.last
+                                                : "Nenhum arquivo selecionado..",
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        selectedFile
+                                            ? "${fileSize!.toStringAsFixed(2)} MB"
+                                            : "",
+                                      ),
+                                    ],
+                                  ),
+                                  if (file?.path != null) IconButton(
+                                    onPressed: () {
+                                      setState(() {
+                                        selectedFile = false;
+                                        file = null;
+                                        fileSize = null;
+                                      });
+                                    },
+                                    icon: Icon(
+                                      Icons.remove_circle_rounded,
+                                      size: 26,
+                                      color: Colors.redAccent,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     SizedBox(
                       width: viewWidth * 0.8,
                       child: ElevatedButton(

@@ -129,6 +129,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
         lojaDestino: provider.lojaDestino,
         lojaDestinoNome: lojaDestinoNome,
         itens: provider.items,
+        observacoes: provider.comments
       );
     }
   }
@@ -155,6 +156,7 @@ class _RevisionScreenState extends State<RevisionScreen> {
       final provider = context.read<TransferProvider>();
 
       final transfer = provider.transfer;
+      
       if (transfer == null || transfer.id == null || transfer.uuid == null) {
         throw StateError(
           'Não foi possível identificar a movimentação. Volte e tente iniciar novamente.',

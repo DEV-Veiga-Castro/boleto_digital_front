@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "com.example.boleto_digital"
-    compileSdk = flutter.compileSdkVersion
+    // compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

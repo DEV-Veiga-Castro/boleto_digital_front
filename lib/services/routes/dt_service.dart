@@ -60,23 +60,44 @@ class DigitalTransferService {
     final url = Uri.parse('$baseURL/dt/');
 
     try {
-      // print(digitalTransfer.runtimeType);
+      final request = http.MultipartRequest('POST', url);
 
-      // print(digitalTransfer.toJson());
+      request.headers['Authorization'] = 'Bearer $accessToken';
 
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $accessToken',
-        },
-        body: jsonEncode(digitalTransfer.toJson()),
+      request.fields['digital_transfer_schema'] = jsonEncode(
+        digitalTransfer.toJson(),
       );
 
-      print("STATUS: ${response.statusCode}");
-      print("DETAIL BODY: ${response.body}");
+      if (digitalTransfer.file != null) {
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'file',
+            await digitalTransfer.file!.readAsBytes(),
+            filename: digitalTransfer.file!.uri.pathSegments.last,
+          ),
+        );
+      }
 
-      final responseData = _decodeResponse(response.body);
+      final response = await request.send();
+
+      final responseBody = await response.stream.bytesToString();
+
+      print('STATUS: ${response.statusCode}');
+      print('BODY: $responseBody');
+
+      // final response = await http.post(
+      //   url,
+      //   headers: {
+      //     'Content-Type': 'application/json',
+      //     'Authorization': 'Bearer $accessToken',
+      //   },
+      //   body: jsonEncode(payload),
+      // );
+
+      // print("STATUS: ${response.statusCode}");
+      // print("DETAIL BODY: ${response.body}");
+
+      final responseData = _decodeResponse(responseBody);
       if (response.statusCode == 201) {
         return CreateTransferResult(
           success: true,

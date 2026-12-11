@@ -156,6 +156,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       lojaDestino: transfer.lojaDestino,
       lojaDestinoNome: lojaDestinoNome,
       itens: transfer.items,
+      observacoes: transfer.comments
     );
   }
 
